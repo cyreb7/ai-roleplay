@@ -307,6 +307,132 @@ export function createPlotHistoryEntry(
 }
 
 // =============================================================================
+// Type Guards
+// =============================================================================
+
+/**
+ * Type guard for CharacterFullState
+ */
+export function isCharacterFullState(obj: unknown): obj is CharacterFullState {
+  if (typeof obj !== "object" || obj === null) return false;
+  const char = obj as CharacterFullState;
+  return (
+    typeof char.id === "string" &&
+    typeof char.name === "string" &&
+    typeof char.present === "boolean" &&
+    typeof char.location === "string" &&
+    Array.isArray(char.traits) &&
+    Array.isArray(char.publicGoals) &&
+    Array.isArray(char.secretGoals) &&
+    typeof char.relationships === "object" &&
+    Array.isArray(char.knowledge) &&
+    typeof char.emotionalState === "string" &&
+    Array.isArray(char.inventory) &&
+    typeof char.backstory === "string"
+  );
+}
+
+/**
+ * Type guard for CharacterSummary
+ */
+export function isCharacterSummary(obj: unknown): obj is CharacterSummary {
+  if (typeof obj !== "object" || obj === null) return false;
+  const summary = obj as CharacterSummary;
+  return (
+    typeof summary.id === "string" &&
+    typeof summary.name === "string" &&
+    typeof summary.location === "string" &&
+    typeof summary.summary === "string" &&
+    Array.isArray(summary.currentTensions)
+  );
+}
+
+/**
+ * Type guard for HistoryExchange
+ */
+export function isHistoryExchange(obj: unknown): obj is HistoryExchange {
+  if (typeof obj !== "object" || obj === null) return false;
+  const exchange = obj as HistoryExchange;
+  return (
+    (exchange.role === "user" ||
+      exchange.role === "assistant" ||
+      exchange.role === "transition") &&
+    typeof exchange.content === "string" &&
+    typeof exchange.timestamp === "string"
+  );
+}
+
+/**
+ * Type guard for PlotHistoryEntry
+ */
+export function isPlotHistoryEntry(obj: unknown): obj is PlotHistoryEntry {
+  if (typeof obj !== "object" || obj === null) return false;
+  const entry = obj as PlotHistoryEntry;
+  return (
+    typeof entry.timestamp === "string" &&
+    (entry.type === "event" || entry.type === "transition") &&
+    typeof entry.content === "string"
+  );
+}
+
+/**
+ * Type guard for GameSession
+ */
+export function isGameSession(obj: unknown): obj is GameSession {
+  if (typeof obj !== "object" || obj === null) return false;
+  const session = obj as GameSession;
+  return (
+    typeof session.id === "string" &&
+    typeof session.name === "string" &&
+    typeof session.createdAt === "string" &&
+    typeof session.updatedAt === "string" &&
+    typeof session.systemPrompt === "object" &&
+    typeof session.worldState === "object" &&
+    typeof session.characters === "object" &&
+    typeof session.characterSummaries === "object" &&
+    typeof session.plotHistory === "object" &&
+    typeof session.mainHistory === "object" &&
+    typeof session.modelConfig === "object"
+  );
+}
+
+// =============================================================================
+// Utility Types
+// =============================================================================
+
+/**
+ * Deep partial type for nested optional updates
+ */
+export type DeepPartial<T> = {
+  [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
+};
+
+/**
+ * Character ID type alias for clarity
+ */
+export type CharacterId = string;
+
+/**
+ * Session ID type alias for clarity
+ */
+export type SessionId = string;
+
+/**
+ * Exchange role type
+ */
+export type ExchangeRole = HistoryExchange["role"];
+
+/**
+ * Plot entry type
+ */
+export type PlotEntryType = PlotHistoryEntry["type"];
+
+/**
+ * Presence action type
+ */
+export type PresenceAction = PresenceChange["action"];
+
+// =============================================================================
 // Game Session Types
 // =============================================================================
 
