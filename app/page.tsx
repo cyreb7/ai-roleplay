@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { GameSession, CharacterFullState, ModelConfig } from "./types";
+import {
+  GameSession,
+  CharacterFullState,
+  ModelConfig,
+  ContextSettings,
+  DEFAULT_CONTEXT_SETTINGS,
+} from "./types";
 import { Orchestrator } from "./agents";
 import { getStorage } from "./storage";
 
@@ -154,6 +160,16 @@ export default function Home() {
     [session, orchestrator],
   );
 
+  // Handle context settings changes
+  const handleContextSettingsChange = useCallback(
+    (settings: ContextSettings) => {
+      if (!session) return;
+      orchestrator.updateContextSettings(session, settings);
+      setSession({ ...session, contextSettings: settings });
+    },
+    [session, orchestrator],
+  );
+
   // Get available models
   const getAvailableModels = useCallback(async () => {
     return orchestrator.getAvailableModels();
@@ -248,7 +264,11 @@ export default function Home() {
                   {activeTab === "models" && (
                     <ModelSettings
                       modelConfig={session.modelConfig}
+                      contextSettings={
+                        session.contextSettings ?? DEFAULT_CONTEXT_SETTINGS
+                      }
                       onModelConfigChange={handleModelConfigChange}
+                      onContextSettingsChange={handleContextSettingsChange}
                       getAvailableModels={getAvailableModels}
                     />
                   )}

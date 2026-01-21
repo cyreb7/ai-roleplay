@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { CharacterFullState, createEmptyCharacterFullState } from "../types";
+import {
+  CharacterFullState,
+  CharacterRelationship,
+  createEmptyCharacterFullState,
+} from "../types";
 
 interface CharacterViewerProps {
   characters: Record<string, CharacterFullState>;
@@ -290,6 +294,19 @@ function CharacterEditor({
             rows={2}
           />
         </div>
+
+        {/* Relationships */}
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Relationships
+          </label>
+          <RelationshipEditor
+            relationships={editedCharacter.relationships}
+            onChange={(relationships) =>
+              setEditedCharacter({ ...editedCharacter, relationships })
+            }
+          />
+        </div>
       </div>
 
       {/* Actions */}
@@ -307,6 +324,137 @@ function CharacterEditor({
           Delete
         </button>
       </div>
+    </div>
+  );
+}
+
+interface RelationshipEditorProps {
+  relationships: Record<string, CharacterRelationship>;
+  onChange: (relationships: Record<string, CharacterRelationship>) => void;
+}
+
+function RelationshipEditor({
+  relationships,
+  onChange,
+}: RelationshipEditorProps) {
+  const [newTargetName, setNewTargetName] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
+
+  const relationshipEntries = Object.entries(relationships);
+
+  function handleAddRelationship() {
+    if (!newTargetName.trim()) return;
+
+    const newRelationships = {
+      ...relationships,
+      [newTargetName.trim()]: { stance: "neutral", notes: "" },
+    };
+    onChange(newRelationships);
+    setNewTargetName("");
+    setIsAdding(false);
+  }
+
+  function handleUpdateRelationship(
+    targetName: string,
+    updates: Partial<CharacterRelationship>,
+  ) {
+    const newRelationships = {
+      ...relationships,
+      [targetName]: { ...relationships[targetName], ...updates },
+    };
+    onChange(newRelationships);
+  }
+
+  function handleDeleteRelationship(targetName: string) {
+    const newRelationships = { ...relationships };
+    delete newRelationships[targetName];
+    onChange(newRelationships);
+  }
+
+  return (
+    <div className="space-y-2">
+      {relationshipEntries.length === 0 && !isAdding && (
+        <div className="text-gray-500 text-sm italic">No relationships</div>
+      )}
+
+      {relationshipEntries.map(([targetName, rel]) => (
+        <div
+          key={targetName}
+          className="p-2 bg-gray-50 dark:bg-gray-700 rounded space-y-2"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-sm">{targetName}</span>
+            <button
+              onClick={() => handleDeleteRelationship(targetName)}
+              className="text-red-500 hover:text-red-700 text-xs"
+            >
+              Remove
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Stance</label>
+              <input
+                type="text"
+                value={rel.stance}
+                onChange={(e) =>
+                  handleUpdateRelationship(targetName, {
+                    stance: e.target.value,
+                  })
+                }
+                placeholder="e.g., friendly, hostile..."
+                className="w-full p-1 text-sm border rounded dark:bg-gray-600 dark:border-gray-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Notes</label>
+              <input
+                type="text"
+                value={rel.notes}
+                onChange={(e) =>
+                  handleUpdateRelationship(targetName, {
+                    notes: e.target.value,
+                  })
+                }
+                placeholder="Additional notes..."
+                className="w-full p-1 text-sm border rounded dark:bg-gray-600 dark:border-gray-500"
+              />
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {isAdding ? (
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={newTargetName}
+            onChange={(e) => setNewTargetName(e.target.value)}
+            placeholder="Character name..."
+            className="flex-1 p-1 text-sm border rounded dark:bg-gray-700 dark:border-gray-600"
+            autoFocus
+          />
+          <button
+            onClick={handleAddRelationship}
+            className="px-2 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600"
+          >
+            Add
+          </button>
+          <button
+            onClick={() => setIsAdding(false)}
+            className="px-2 py-1 text-sm bg-gray-300 rounded hover:bg-gray-400"
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setIsAdding(true)}
+          className="w-full p-1 text-sm border border-dashed rounded text-gray-500 hover:border-blue-500 hover:text-blue-500"
+        >
+          + Add Relationship
+        </button>
+      )}
     </div>
   );
 }

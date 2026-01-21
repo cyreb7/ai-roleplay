@@ -37,6 +37,8 @@ import {
   WorldState,
   ModelConfig,
   DEFAULT_MODEL_CONFIG,
+  ContextSettings,
+  DEFAULT_CONTEXT_SETTINGS,
   HistoryExchange,
 } from "../types";
 
@@ -123,20 +125,23 @@ export class Orchestrator {
     // 2. Get present characters
     const presentCharacters = this.getPresentCharacters(session);
 
-    // 3. Assemble context
+    // 3. Get context settings from session or use defaults
+    const contextSettings = session.contextSettings ?? DEFAULT_CONTEXT_SETTINGS;
+
+    // 4. Assemble context
     let context = assembleContext(
       session.systemPrompt,
       session.worldState,
       presentCharacters,
       session.plotHistory,
       session.mainHistory,
-      { historyWindow: this.historyWindow },
+      { historyWindow: contextSettings.historyWindow },
     );
 
     // Trim if needed
-    context = trimContextToFit(context, this.maxContextTokens);
+    context = trimContextToFit(context, contextSettings.maxContextTokens);
 
-    // 4. Generate response (streaming)
+    // 5. Generate response (streaming)
     let responseContent = "";
     for await (const chunk of this.mainThread.generateStoryStream(
       context,
@@ -146,14 +151,14 @@ export class Orchestrator {
       yield { type: "content", content: chunk };
     }
 
-    // 5. Add assistant exchange to history
+    // 6. Add assistant exchange to history
     const assistantExchange = createAssistantExchange(responseContent);
     session.mainHistory.exchanges.push(assistantExchange);
 
-    // 6. Run background passes (non-blocking from user perspective)
+    // 7. Run background passes (non-blocking from user perspective)
     await this.runBackgroundPasses(session);
 
-    // 7. Return updated session
+    // 8. Return updated session
     session.updatedAt = new Date().toISOString();
     yield { type: "done", content: responseContent, session };
   }
@@ -453,5 +458,18 @@ export class Orchestrator {
    */
   updateWorldState(session: GameSession, updates: Partial<WorldState>): void {
     session.worldState = { ...session.worldState, ...updates };
+  }
+
+  /**
+   * Update context settings
+   */
+  updateContextSettings(
+    session: GameSession,
+    settings: Partial<ContextSettings>,
+  ): void {
+    session.contextSettings = {
+      ...(session.contextSettings ?? DEFAULT_CONTEXT_SETTINGS),
+      ...settings,
+    };
   }
 }

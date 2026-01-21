@@ -22,6 +22,7 @@ import {
   isGameSession,
   // Constants
   DEFAULT_MODEL_CONFIG,
+  DEFAULT_CONTEXT_SETTINGS,
 } from "../types";
 
 describe("Factory Functions", () => {
@@ -247,6 +248,40 @@ describe("Factory Functions", () => {
       expect(session2.modelConfig.mainThread).toBe(
         DEFAULT_MODEL_CONFIG.mainThread,
       );
+    });
+
+    it("should use default context settings", () => {
+      const session = createEmptyGameSession("session-1", "Test");
+
+      expect(session.contextSettings).toEqual(DEFAULT_CONTEXT_SETTINGS);
+      expect(session.contextSettings.maxContextTokens).toBe(6000);
+      expect(session.contextSettings.historyWindow).toBe(50);
+    });
+
+    it("should create independent context settings copies", () => {
+      const session1 = createEmptyGameSession("session-1", "Test1");
+      const session2 = createEmptyGameSession("session-2", "Test2");
+
+      session1.contextSettings.maxContextTokens = 8000;
+      expect(session2.contextSettings.maxContextTokens).toBe(
+        DEFAULT_CONTEXT_SETTINGS.maxContextTokens,
+      );
+    });
+  });
+});
+
+describe("Default Constants", () => {
+  describe("DEFAULT_CONTEXT_SETTINGS", () => {
+    it("should have valid default values", () => {
+      expect(DEFAULT_CONTEXT_SETTINGS.maxContextTokens).toBe(6000);
+      expect(DEFAULT_CONTEXT_SETTINGS.historyWindow).toBe(50);
+    });
+
+    it("should have reasonable bounds", () => {
+      expect(DEFAULT_CONTEXT_SETTINGS.maxContextTokens).toBeGreaterThan(1000);
+      expect(DEFAULT_CONTEXT_SETTINGS.maxContextTokens).toBeLessThan(50000);
+      expect(DEFAULT_CONTEXT_SETTINGS.historyWindow).toBeGreaterThan(0);
+      expect(DEFAULT_CONTEXT_SETTINGS.historyWindow).toBeLessThan(500);
     });
   });
 });

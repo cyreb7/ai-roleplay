@@ -392,7 +392,9 @@ export function isGameSession(obj: unknown): obj is GameSession {
     typeof session.characterSummaries === "object" &&
     typeof session.plotHistory === "object" &&
     typeof session.mainHistory === "object" &&
-    typeof session.modelConfig === "object"
+    typeof session.modelConfig === "object" &&
+    (typeof session.contextSettings === "object" ||
+      session.contextSettings === undefined)
   );
 }
 
@@ -437,6 +439,22 @@ export type PresenceAction = PresenceChange["action"];
 // =============================================================================
 
 /**
+ * Context settings for controlling AI context assembly
+ */
+export interface ContextSettings {
+  maxContextTokens: number;
+  historyWindow: number;
+}
+
+/**
+ * Default context settings
+ */
+export const DEFAULT_CONTEXT_SETTINGS: ContextSettings = {
+  maxContextTokens: 6000,
+  historyWindow: 50,
+};
+
+/**
  * Complete game session state - everything needed to persist/restore a game
  */
 export interface GameSession {
@@ -451,6 +469,7 @@ export interface GameSession {
   plotHistory: PlotHistory;
   mainHistory: MainHistory;
   modelConfig: ModelConfig;
+  contextSettings: ContextSettings;
 }
 
 /**
@@ -475,5 +494,6 @@ export function createEmptyGameSession(id: string, name: string): GameSession {
     plotHistory: createEmptyPlotHistory(),
     mainHistory: createEmptyMainHistory(),
     modelConfig: { ...DEFAULT_MODEL_CONFIG },
+    contextSettings: { ...DEFAULT_CONTEXT_SETTINGS },
   };
 }

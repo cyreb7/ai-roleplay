@@ -1,17 +1,26 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ModelConfig, DEFAULT_MODEL_CONFIG } from "../types";
+import {
+  ModelConfig,
+  DEFAULT_MODEL_CONFIG,
+  ContextSettings,
+  DEFAULT_CONTEXT_SETTINGS,
+} from "../types";
 
 interface ModelSettingsProps {
   modelConfig: ModelConfig;
+  contextSettings: ContextSettings;
   onModelConfigChange: (config: ModelConfig) => void;
+  onContextSettingsChange: (settings: ContextSettings) => void;
   getAvailableModels: () => Promise<string[]>;
 }
 
 export default function ModelSettings({
   modelConfig,
+  contextSettings,
   onModelConfigChange,
+  onContextSettingsChange,
   getAvailableModels,
 }: ModelSettingsProps) {
   const [availableModels, setAvailableModels] = useState<string[]>([]);
@@ -112,11 +121,67 @@ export default function ModelSettings({
             </div>
           ))}
 
+          {/* Context Settings */}
+          <div className="border-t dark:border-gray-600 pt-4 mt-4">
+            <h3 className="font-medium mb-3">Context Settings</h3>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  Max Context Tokens
+                </label>
+                <input
+                  type="number"
+                  value={contextSettings.maxContextTokens}
+                  onChange={(e) =>
+                    onContextSettingsChange({
+                      ...contextSettings,
+                      maxContextTokens: parseInt(e.target.value, 10) || 6000,
+                    })
+                  }
+                  min={1000}
+                  max={32000}
+                  step={500}
+                  className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600"
+                />
+                <div className="text-xs text-gray-500 mt-1">
+                  Maximum tokens for context assembly (1000-32000)
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  History Window
+                </label>
+                <input
+                  type="number"
+                  value={contextSettings.historyWindow}
+                  onChange={(e) =>
+                    onContextSettingsChange({
+                      ...contextSettings,
+                      historyWindow: parseInt(e.target.value, 10) || 50,
+                    })
+                  }
+                  min={5}
+                  max={200}
+                  step={5}
+                  className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600"
+                />
+                <div className="text-xs text-gray-500 mt-1">
+                  Number of recent exchanges to include (5-200)
+                </div>
+              </div>
+            </div>
+          </div>
+
           <button
-            onClick={() => onModelConfigChange({ ...DEFAULT_MODEL_CONFIG })}
+            onClick={() => {
+              onModelConfigChange({ ...DEFAULT_MODEL_CONFIG });
+              onContextSettingsChange({ ...DEFAULT_CONTEXT_SETTINGS });
+            }}
             className="w-full p-2 border rounded text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700"
           >
-            Reset to Defaults
+            Reset All to Defaults
           </button>
         </div>
       )}
