@@ -1,8 +1,12 @@
+A local-first AI roleplaying system built on [Ollama](https://ollama.com). The main story thread stays stateless while background agents (a director, per-character update passes, a character generator, and a chronicler) maintain persistent world state: character presence, emotional state, relationships, knowledge, and an append-only plot chronicle. The whole world is plain JSON that you can inspect, edit, export, and import from the UI.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
 
-First, run the development server:
+First, make sure [Ollama](https://ollama.com) is running locally on `127.0.0.1:11434` with at least one model pulled.
+
+Then run the development server:
 
 ```bash
 npm run dev

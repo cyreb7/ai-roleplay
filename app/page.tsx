@@ -1,239 +1,123 @@
 "use client";
 
-import React, { useState } from "react";
-import Chat from "./components/chat";
-import AiManager, { AiModel } from "./ai/aiManager";
-import AiSettings from "./components/aiSettings";
-import CharacterSettings from "./components/characterSettings";
-import ChatMessage from "./ai/chatMessage";
-import { Character } from "./ai/character";
+import React, { useEffect, useRef, useState } from "react";
+import StoryEngine from "./ai/engine";
 import {
-  Context,
-  makeDescription,
-  makeLongTermGoals,
-  makeShortTermGoals,
-} from "./ai/context";
-import { v4 as uuidv4 } from "uuid";
-import characterInstructions from "./prompts/character-instructions.md";
+  AgentActivity,
+  AgentKind,
+  AgentModels,
+  WorldState,
+  createIdleActivity,
+} from "./ai/types";
+import {
+  createDefaultModels,
+  createDefaultWorld,
+  loadModels,
+  loadWorld,
+} from "./ai/world";
+import Story from "./components/story";
+import CharacterPanel from "./components/characterPanel";
+import PlotPanel from "./components/plotPanel";
+import WorldSettings from "./components/worldSettings";
+import AgentSettings from "./components/agentSettings";
+import StatePanel from "./components/statePanel";
+import ActivityIndicator from "./components/activityIndicator";
+import narratorInstructions from "./prompts/narrator-instructions.md";
 
 export default function Home() {
-  const [chatAiManager, setChatAiManager] = useState<AiManager>(
-    new AiManager(characterInstructions),
-  );
-  const [generateAiManager, setGenerateAiManager] = useState<AiManager>(
-    new AiManager(),
-  );
-  const [aiCharacter, setAiCharacter] = useState<Character>({
-    name: "Agent",
-    publicContext: [makeDescription()],
-    privateContext: [makeShortTermGoals(), makeLongTermGoals()],
-  });
-  const [playerCharacter, setPlayerCharacter] = useState<Character>({
-    name: "Player",
-    publicContext: [makeDescription()],
-    privateContext: [],
-  });
-  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  const engineRef = useRef<StoryEngine | null>(null);
+  const [world, setWorld] = useState<WorldState | null>(null);
+  const [models, setModels] = useState<AgentModels>(createDefaultModels());
+  const [activity, setActivity] = useState<AgentActivity>(createIdleActivity());
 
-  async function sendMessage(playerMessageContent: string) {
-    const thisChatHistory = chatHistory;
-    const newPlayerMessage: ChatMessage = {
-      message: {
-        role: "user",
-        content: playerMessageContent,
-      },
-      character: playerCharacter,
-      generating: false,
-      id: uuidv4(),
-    };
-
-    thisChatHistory.push(newPlayerMessage);
-
-    const newAiMessage = {
-      message: {
-        role: "assistant",
-        content: "",
-      },
-      character: aiCharacter,
-      generating: true,
-      id: uuidv4(),
-    };
-
-    setChatHistory([...thisChatHistory, newAiMessage]);
-
-    try {
-      const response = await chatAiManager.sendMessage(
-        chatHistory,
-        [playerCharacter],
-        aiCharacter,
-      );
-
-      let lastPart;
-      for await (const part of response) {
-        lastPart = part;
-        newAiMessage.message.content += part.message.content;
-        setChatHistory([...thisChatHistory, newAiMessage]);
-      }
-      console.debug("Finished generating message", lastPart);
-      newAiMessage.generating = false;
-      setChatHistory([...thisChatHistory, newAiMessage]);
-    } catch (e) {
-      setChatHistory([...thisChatHistory]);
-      throw e;
-    }
-
-    const updatedChatHistory = [...thisChatHistory, newAiMessage];
-    generateContextOnNewMessage(
-      aiCharacter,
-      setAiCharacter,
-      updatedChatHistory,
+  // The engine owns the authoritative state and lives outside React; it is
+  // created on the client so persisted state can load from localStorage.
+  useEffect(() => {
+    const engine = new StoryEngine(
+      loadWorld() ?? createDefaultWorld(narratorInstructions),
+      loadModels(),
     );
-    generateContextOnNewMessage(
-      playerCharacter,
-      setPlayerCharacter,
-      updatedChatHistory,
+    engine.onChange = (world, activity) => {
+      setWorld(world);
+      setActivity(activity);
+      setModels({ ...engine.models });
+    };
+    engineRef.current = engine;
+    engine.notify();
+  }, []);
+
+  const engine = engineRef.current;
+  if (!world || !engine) {
+    return (
+      <div className="grid items-center justify-items-center min-h-screen p-8">
+        Loading…
+      </div>
     );
   }
 
-  function updateChatModel(model: AiModel) {
-    chatAiManager.model = model;
-    setChatAiManager(chatAiManager);
-  }
-
-  function updateGenerateModel(model: AiModel) {
-    generateAiManager.model = model;
-    setGenerateAiManager(generateAiManager);
-  }
-
-  function updateChatSystemPrompt(systemPrompt: string) {
-    chatAiManager.systemPrompt = systemPrompt;
-    setChatAiManager(chatAiManager);
-  }
-
-  function updateGenerateSystemPrompt(systemPrompt: string) {
-    generateAiManager.systemPrompt = systemPrompt;
-    setGenerateAiManager(generateAiManager);
-  }
-
-  async function generateContextOnNewMessage(
-    character: Character,
-    setCharacter: (character: Character) => void,
-    chatHistory: ChatMessage[],
-  ) {
-    for (const context of [
-      ...character.privateContext,
-      ...character.publicContext,
-    ].filter((context) => context.getGenerateOnNewMessageUserPrompt !== null)) {
-      const prompt = context.getGenerateOnNewMessageUserPrompt!(chatHistory);
-      generateContext(prompt, context, character, setCharacter);
-    }
-  }
-
-  async function generateContext(
-    prompt: string,
-    context: Context,
-    character: Character,
-    setCharacter: (character: Character) => void,
-  ) {
-    const originalContents = context.contents;
-    context.generating = true;
-    setCharacter({ ...character });
-
+  async function sendMessage(message: string) {
     try {
-      const response = await generateAiManager.generate(
-        prompt,
-        context.getAiSystemPrompt(character),
-      );
-
-      context.contents = "";
-      let lastPart;
-      for await (const part of response) {
-        lastPart = part;
-        context.contents += part.response;
-        setCharacter({ ...character });
-      }
-      console.debug("Finished generating context", {
-        ...lastPart,
-        response: context.contents,
-      });
+      await engine!.submitPlayerInput(message);
     } catch (error) {
-      context.contents = originalContents;
-      throw error;
-    } finally {
-      context.generating = false;
-      setCharacter({ ...character });
+      console.error("Turn failed", error);
     }
   }
 
   return (
-    <div className="grid items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <Chat chatHistory={chatHistory} sendMessage={sendMessage} />
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <CharacterSettings
-          title="AI Settings"
-          characterName={aiCharacter.name}
-          characterTraits={[
-            ...aiCharacter.publicContext,
-            ...aiCharacter.privateContext,
-          ]}
-          onNameChange={function (name) {
-            aiCharacter.name = name;
-            setAiCharacter({ ...aiCharacter });
-          }}
-          onNewContents={(context, newContents) => {
-            context.contents = newContents;
-            setAiCharacter({ ...aiCharacter });
-          }}
-          onGenerateContents={(context) =>
-            generateContext(
-              context.contents,
-              context,
-              aiCharacter,
-              setAiCharacter,
-            )
-          }
-        />
-        <CharacterSettings
-          title="Player Settings"
-          characterName={playerCharacter.name}
-          characterTraits={[
-            ...playerCharacter.publicContext,
-            ...playerCharacter.privateContext,
-          ]}
-          onNameChange={function (name) {
-            playerCharacter.name = name;
-            setPlayerCharacter({ ...playerCharacter });
-          }}
-          onNewContents={(context, newContents) => {
-            context.contents = newContents;
-            setPlayerCharacter({ ...playerCharacter });
-          }}
-          onGenerateContents={(context) =>
-            generateContext(
-              context.contents,
-              context,
-              playerCharacter,
-              setPlayerCharacter,
-            )
-          }
-        />
-        <AiSettings
-          title="Chat AI Settings"
-          aiManager={chatAiManager}
-          updateModel={updateChatModel}
-          updateSystemPrompt={updateChatSystemPrompt}
-        />
-        <AiSettings
-          title="Generation AI"
-          aiManager={generateAiManager}
-          updateModel={updateGenerateModel}
-          updateSystemPrompt={updateGenerateSystemPrompt}
-        />
-      </footer>
+    <div className="min-h-screen p-4 sm:p-8 font-[family-name:var(--font-geist-sans)]">
+      <header className="flex flex-col items-center gap-2 mb-8">
+        <h1 className="text-2xl font-semibold">AI Roleplay</h1>
+        <ActivityIndicator activity={activity} />
+      </header>
+
+      <div className="flex flex-col lg:flex-row gap-8 items-start justify-center">
+        <aside className="w-full lg:w-80 flex flex-col gap-6 order-2 lg:order-1">
+          <CharacterPanel
+            characters={world.characters}
+            updatingNames={activity.characterUpdates}
+            onNameChange={(id, name) => engine.setCharacterName(id, name)}
+            onFieldChange={(id, field, value) =>
+              engine.setCharacterField(id, field, value)
+            }
+            onPresenceChange={(id, present) =>
+              engine.setCharacterPresence(id, present)
+            }
+            onAddCharacter={() => engine.addCharacter()}
+            onRemoveCharacter={(id) => engine.removeCharacter(id)}
+          />
+          <PlotPanel plot={world.plot} chronicling={activity.chronicler} />
+        </aside>
+
+        <main className="w-full max-w-2xl order-1 lg:order-2">
+          <Story
+            story={world.story}
+            generating={activity.mainThread || activity.director}
+            sendMessage={sendMessage}
+          />
+        </main>
+
+        <aside className="w-full lg:w-80 flex flex-col gap-6 order-3">
+          <WorldSettings
+            worldPrompt={world.worldPrompt}
+            onWorldPromptChange={(worldPrompt) =>
+              engine.setWorldPrompt(worldPrompt)
+            }
+          />
+          <AgentSettings
+            models={models}
+            onModelChange={(agent: AgentKind, model: string) =>
+              engine.setAgentModel(agent, model)
+            }
+          />
+          <StatePanel
+            world={world}
+            onReplaceWorld={(world) => engine.replaceWorld(world)}
+            onResetWorld={() =>
+              engine.replaceWorld(createDefaultWorld(narratorInstructions))
+            }
+          />
+        </aside>
+      </div>
     </div>
   );
 }
